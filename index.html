@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hifz reviewer</title>
+<meta name="description" content="A Quran memorization reviewer: it recites an ayah, listens while the student continues the next verses, and marks every mistake.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Readex+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and respectful
+   IDEA a teacher's open mushaf: the page fills in, word by word, as the student recites
+   PICTURE the recitation sheet itself, ayah markers and words turning green or red live
+   COLOUR paper white, deep teal frame, gold ayah medallions, red for mistakes
+   TYPE Amiri Quran for the text, Readex Pro for the interface
+   LAYOUT stage wide on the left, settings column on the right; stacked on phones, stage first */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1ea,#0b1719);--paper:light-dark(#fffdf8,#102226);--ink:light-dark(#1b2626,#e9efe9);
+--muted:light-dark(#5d6b69,#9fb2ae);--line:light-dark(#d9d2c2,#24403f);--teal:light-dark(#0f4c5c,#5fb3bf);
+--teal2:light-dark(#e3eef0,#173539);--gold:light-dark(#b7862f,#d9ad5c);--ok:light-dark(#17724a,#5cc98e);
+--bad:light-dark(#c0322b,#ff7a6e);--badbg:light-dark(#fbe3e0,#3d1a18);--warnbg:light-dark(#fff3d6,#3a2e12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--teal);color:#fff;padding:18px max(4vw,16px)}
+:root[data-theme=dark] header{color:#062024}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) header{color:#062024}}
+header h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.05;letter-spacing:-.02em}
+header p{margin:4px 0 0;opacity:.85}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;padding:20px max(4vw,16px) 40px;max-width:1280px;margin:auto}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px}
+.stage{border:2px solid var(--teal);box-shadow:0 0 0 5px var(--paper),0 0 0 6px var(--gold)}
+h2{font-size:19px;margin:0 0 12px}
+label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+select,input[type=number],textarea{font:16px "Readex Pro",sans-serif;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:8px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-top:12px}
+.chk input{width:20px;height:20px;accent-color:var(--teal)}
+button{font:500 15px "Readex Pro",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--teal);background:var(--paper);color:var(--teal);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:hover{background:var(--teal2)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.primary{background:var(--teal);color:var(--paper)}
+button:disabled{opacity:.45;cursor:default}
+button svg{width:18px;height:18px;fill:currentColor}
+.full{width:100%;justify-content:center;margin-top:16px}
+.status{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px;color:var(--muted);margin-bottom:12px}
+.pill{background:var(--teal2);color:var(--teal);padding:3px 10px;border-radius:99px;font-weight:500}
+.quran{font-family:"Amiri Quran","Amiri",serif;direction:rtl;text-align:right;font-size:clamp(22px,3.2vw,30px);line-height:2.3}
+.prompt{background:var(--teal2);border-radius:10px;padding:8px 16px;margin-bottom:14px}
+.prompt small{display:block;direction:ltr;text-align:left;font:13px "Readex Pro",sans-serif;color:var(--muted);line-height:1.4;padding-top:6px}
+.mark{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;margin:0 .2em;border:2px solid var(--gold);border-radius:50%;font:600 .5em "Readex Pro",sans-serif;color:var(--gold);vertical-align:middle}
+.sheet{min-height:160px;border-top:1px dashed var(--line);padding-top:6px}
+.w{border-radius:6px;padding:0 2px;transition:color .2s,background .2s;cursor:default}
+.w.pend{color:var(--muted)}
+.hide .w.pend{color:transparent;background:repeating-linear-gradient(90deg,var(--line) 0 4px,transparent 4px 8px) bottom/100% 2px no-repeat}
+.w.ok{color:var(--ok)}
+.w.sub,.w.del{color:var(--bad);background:var(--badbg);cursor:pointer}
+.w.del{text-decoration:line-through}
+.w.was{text-decoration:underline wavy var(--bad);text-underline-offset:10px}
+.w.now{outline:2px solid var(--gold)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px;align-items:center}
+.mic{width:64px;height:64px;border-radius:50%;justify-content:center;padding:0;background:var(--teal);color:var(--paper)}
+.mic svg{width:28px;height:28px}
+.mic.on{background:var(--bad);border-color:var(--bad);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--bad) 50%,transparent)}100%{box-shadow:0 0 0 16px transparent}}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}.w{transition:none}}
+.heard{font-family:"Amiri Quran",serif;direction:rtl;color:var(--muted);min-height:1.6em;font-size:18px}
+.banner{display:none;padding:10px 14px;border-radius:10px;margin:10px 0;font-size:15px}
+.banner.show{display:block}
+.banner.err{background:var(--badbg);color:var(--bad)}
+.banner.info{background:var(--warnbg)}
+.report{margin-top:18px;display:none}
+.report.show{display:block}
+.score{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.score div{background:var(--teal2);border-radius:10px;padding:8px 14px}
+.score b{display:block;font-size:26px;color:var(--teal)}
+.score span{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.ar{font-family:"Amiri Quran",serif;direction:rtl;text-align:right;font-size:19px}
+.scroll{overflow-x:auto}
+.empty{color:var(--muted);font-size:14px}
+.typing{margin-top:10px;font-size:14px}
+.typing summary{cursor:pointer;color:var(--muted)}
+.hint{font-size:13px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<header><h1>Hifz reviewer</h1><p>It recites an ayah, you continue from memory, and it marks every mistake.</p></header>
+<div class="wrap">
+<main>
+  <section class="card stage" aria-live="polite">
+    <div class="status"><span class="pill" id="roundLbl">Not started</span><span id="stateLbl">Choose a range on the right, then press Start.</span></div>
+    <div class="prompt quran" id="prompt"><span class="empty" style="font-family:Readex Pro">The reviewer's ayah appears here.</span></div>
+    <div class="banner" id="banner"></div>
+    <div class="sheet quran hide" id="sheet"></div>
+    <div class="heard" id="heard" title="What the microphone heard"></div>
+    <div class="controls">
+      <button class="mic" id="micBtn" aria-label="Start or stop listening" disabled><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></button>
+      <button id="replayBtn" disabled><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Hear ayah again</button>
+      <button id="doneBtn" disabled>Finish &amp; check</button>
+      <button id="nextBtn" class="primary" disabled>Next round</button>
+    </div>
+    <details class="typing" id="typeBox"><summary>No microphone? Type the recitation instead</summary>
+      <textarea id="typed" rows="3" dir="rtl" placeholder="اكتب ما يتلوه الطالب"></textarea></details>
+    <div class="report" id="report"></div>
+  </section>
+  <section class="card" style="margin-top:20px">
+    <h2>Recent rounds</h2>
+    <div class="scroll"><table><thead><tr><th>When</th><th>Passage</th><th>Score</th><th>Mistakes</th></tr></thead><tbody id="hist"></tbody></table></div>
+  </section>
+</main>
+<aside class="card">
+  <h2>Test setup</h2>
+  <label for="fromS">From surah and ayah</label>
+  <div class="row"><select id="fromS"></select><input id="fromA" type="number" min="1" value="1"></div>
+  <label for="toS">To surah and ayah</label>
+  <div class="row"><select id="toS"></select><input id="toA" type="number" min="1" value="1"></div>
+  <label for="count">Verses the student must continue</label>
+  <input id="count" type="number" min="1" max="20" value="5">
+  <label for="order">Starting points</label>
+  <select id="order"><option value="random">Random within the range</option><option value="seq">In order through the range</option></select>
+  <label for="reciter">Reviewer's voice</label>
+  <select id="reciter">
+    <option value="Alafasy_128kbps|ar.alafasy">Mishary Alafasy</option>
+    <option value="Husary_128kbps|ar.husary">Mahmoud Khalil Al-Husary</option>
+    <option value="Minshawy_Murattal_128kbps|ar.minshawi">Muhammad Siddiq Al-Minshawi</option>
+    <option value="Abdul_Basit_Murattal_192kbps|ar.abdulbasitmurattal">Abdul Basit (murattal)</option>
+    <option value="Abdurrahmaan_As-Sudais_192kbps|ar.abdurrahmaansudais">Abdurrahman As-Sudais</option>
+  </select>
+  <label for="strict">Strictness</label>
+  <select id="strict"><option value=".6">Lenient (speech recognition is rough)</option><option value=".75" selected>Normal</option><option value=".9">Strict</option></select>
+  <label for="onErr">When a mistake happens</label>
+  <select id="onErr"><option value="correct">Beep, then recite the correct ayah</option><option value="beep">Beep and mark it, keep going</option><option value="silent">Mark it silently</option></select>
+  <label class="chk"><input type="checkbox" id="hideTxt" checked>Hide the text until it is recited</label>
+  <label class="chk"><input type="checkbox" id="autoMic" checked>Start listening after the reviewer recites</label>
+  <button class="primary full" id="startBtn">Start test</button>
+  <p class="hint" id="support"></p>
+</aside>
+</div>
+<audio id="aud" preload="auto"></audio>
+<script>
+{
+const AR="الفاتحة,البقرة,آل عمران,النساء,المائدة,الأنعام,الأعراف,الأنفال,التوبة,يونس,هود,يوسف,الرعد,إبراهيم,الحجر,النحل,الإسراء,الكهف,مريم,طه,الأنبياء,الحج,المؤمنون,النور,الفرقان,الشعراء,النمل,القصص,العنكبوت,الروم,لقمان,السجدة,الأحزاب,سبأ,فاطر,يس,الصافات,ص,الزمر,غافر,فصلت,الشورى,الزخرف,الدخان,الجاثية,الأحقاف,محمد,الفتح,الحجرات,ق,الذاريات,الطور,النجم,القمر,الرحمن,الواقعة,الحديد,المجادلة,الحشر,الممتحنة,الصف,الجمعة,المنافقون,التغابن,الطلاق,التحريم,الملك,القلم,الحاقة,المعارج,نوح,الجن,المزمل,المدثر,القيامة,الإنسان,المرسلات,النبأ,النازعات,عبس,التكوير,الانفطار,المطففين,الانشقاق,البروج,الطارق,الأعلى,الغاشية,الفجر,البلد,الشمس,الليل,الضحى,الشرح,التين,العلق,القدر,البينة,الزلزلة,العاديات,القارعة,التكاثر,العصر,الهمزة,الفيل,قريش,الماعون,الكوثر,الكافرون,النصر,المسد,الإخلاص,الفلق,الناس".split(",");
+const EN="Al-Fatihah,Al-Baqarah,Aal-Imran,An-Nisa,Al-Ma'idah,Al-An'am,Al-A'raf,Al-Anfal,At-Tawbah,Yunus,Hud,Yusuf,Ar-Ra'd,Ibrahim,Al-Hijr,An-Nahl,Al-Isra,Al-Kahf,Maryam,Ta-Ha,Al-Anbiya,Al-Hajj,Al-Mu'minun,An-Nur,Al-Furqan,Ash-Shu'ara,An-Naml,Al-Qasas,Al-Ankabut,Ar-Rum,Luqman,As-Sajdah,Al-Ahzab,Saba,Fatir,Ya-Sin,As-Saffat,Sad,Az-Zumar,Ghafir,Fussilat,Ash-Shura,Az-Zukhruf,Ad-Dukhan,Al-Jathiyah,Al-Ahqaf,Muhammad,Al-Fath,Al-Hujurat,Qaf,Adh-Dhariyat,At-Tur,An-Najm,Al-Qamar,Ar-Rahman,Al-Waqi'ah,Al-Hadid,Al-Mujadilah,Al-Hashr,Al-Mumtahanah,As-Saff,Al-Jumu'ah,Al-Munafiqun,At-Taghabun,At-Talaq,At-Tahrim,Al-Mulk,Al-Qalam,Al-Haqqah,Al-Ma'arij,Nuh,Al-Jinn,Al-Muzzammil,Al-Muddaththir,Al-Qiyamah,Al-Insan,Al-Mursalat,An-Naba,An-Nazi'at,Abasa,At-Takwir,Al-Infitar,Al-Mutaffifin,Al-Inshiqaq,Al-Buruj,At-Tariq,Al-A'la,Al-Ghashiyah,Al-Fajr,Al-Balad,Ash-Shams,Al-Layl,Ad-Duha,Ash-Sharh,At-Tin,Al-Alaq,Al-Qadr,Al-Bayyinah,Az-Zalzalah,Al-Adiyat,Al-Qari'ah,At-Takathur,Al-Asr,Al-Humazah,Al-Fil,Quraysh,Al-Ma'un,Al-Kawthar,Al-Kafirun,An-Nasr,Al-Masad,Al-Ikhlas,Al-Falaq,An-Nas".split(",");
+const CNT=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{const v=localStorage.getItem("hifz."+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("hifz."+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- Arabic normalisation and matching ---------- */
+const norm=w=>w.replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/ء/g,"").replace(/[^ء-ي]/g,"");
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const simCache=new Map();
+function sim(a,b){const k=a+"|"+b;if(simCache.has(k))return simCache.get(k);const v=1-lev(a,b)/Math.max(a.length,b.length,1);simCache.set(k,v);return v}
+/* semi-global alignment: the student starts at E[0] and may not have finished yet */
+function align(E,S,thr){
+  const m=E.length,n=S.length,D=[],B=[];
+  for(let i=0;i<=n;i++){D.push(new Float32Array(m+1));B.push(new Uint8Array(m+1))}
+  for(let j=1;j<=m;j++){D[0][j]=j;B[0][j]=2}
+  for(let i=1;i<=n;i++){D[i][0]=i;B[i][0]=3;
+    for(let j=1;j<=m;j++){const s=sim(E[j-1],S[i-1]);const diag=D[i-1][j-1]+(s>=thr?(1-s)*.3:1);
+      const del=D[i][j-1]+1,ins=D[i-1][j]+1;let best=diag,b=s>=thr?0:1;
+      if(del<best){best=del;b=2}if(ins<best){best=ins;b=3}D[i][j]=best;B[i][j]=b}}
+  let jb=0;for(let j=0;j<=m;j++)if(D[n][j]<=D[n][jb])jb=j;
+  const ops=[];let i=n,j=jb;
+  while(i>0||j>0){const b=B[i][j];
+    if(b===0||b===1){ops.push({t:b?"sub":"ok",e:j-1,s:S[i-1]});i--;j--}
+    else if(b===2){ops.push({t:"del",e:j-1});j--}else{ops.push({t:"ins",s:S[i-1]});i--}}
+  return {ops:ops.reverse(),end:jb};
+}
+
+/* ---------- text and audio ---------- */
+const cache={};
+async function loadSurah(n){
+  if(cache[n])return cache[n];
+  const saved=store.get("s"+n,null);if(saved){cache[n]=saved;return saved}
+  const r=await fetch("https://api.alquran.cloud/v1/surah/"+n+"/quran-simple");
+  if(!r.ok)throw new Error("Could not load surah "+n);
+  const j=await r.json();
+  const ay=j.data.ayahs.map(a=>({s:n,a:a.numberInSurah,g:a.number,text:a.text}));
+  if(n!==1&&n!==9){const t=ay[0].text.split(/\s+/);if(t.slice(0,4).map(norm).join(" ")==="بسم الله الرحمن الرحيم")ay[0].text=t.slice(4).join(" ")}
+  cache[n]=ay;store.set("s"+n,ay);return ay;
+}
+function tokens(text){const out=[];for(const t of text.split(/\s+/)){if(!t)continue;const n=norm(t);if(n)out.push({d:t,n});else if(out.length)out[out.length-1].d+=" "+t}return out}
+const aud=$("aud");let audQueue=[],audDone=null;
+const pad=x=>String(x).padStart(3,"0");
+function playAyahs(list,then){audQueue=list.slice();audDone=then;nextAud()}
+function nextAud(){const a=audQueue.shift();if(!a){const f=audDone;audDone=null;f&&f();return}
+  const [folder,ed]=$("reciter").value.split("|");let tried=false;
+  aud.onerror=()=>{if(tried){nextAud();return}tried=true;aud.src="https://cdn.islamic.network/quran/audio/128/"+ed+"/"+a.g+".mp3";aud.play().catch(()=>{})};
+  aud.onended=nextAud;aud.src="https://everyayah.com/data/"+folder+"/"+pad(a.s)+pad(a.a)+".mp3";
+  aud.play().catch(()=>{setState("Tap “Hear ayah again” to play the recitation.")})}
+function stopAudio(){audQueue=[];audDone=null;aud.pause()}
+let ac;function tone(seq){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();let t=ac.currentTime;
+  for(const [f,d,type] of seq){const o=ac.createOscillator(),g=ac.createGain();o.type=type||"square";o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);t+=d+.03}}catch(e){}}
+const buzz=()=>tone([[220,.14],[165,.22]]);const chime=()=>tone([[660,.15,"sine"],[880,.3,"sine"]]);
+
+/* ---------- state ---------- */
+let pool=[],R=null,rec=null,listening=false,sessFinal=[],interim=[],prevFinal=[];
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$("support").textContent=SR?"Works best in Chrome or Edge. Allow the microphone when asked.":"This browser has no speech recognition. Use Chrome or Edge, or type the recitation below the sheet.";
+if(!SR)$("typeBox").open=true;
+const setState=t=>$("stateLbl").textContent=t;
+function banner(t,kind){const b=$("banner");b.className="banner"+(t?" show "+kind:"");b.textContent=t||""}
+
+function fillSelects(){const o=EN.map((e,i)=>`<option value="${i+1}">${i+1}. ${e} · ${AR[i]}</option>`).join("");$("fromS").innerHTML=o;$("toS").innerHTML=o;
+  const s=store.get("settings",{fromS:78,fromA:1,toS:78,toA:40});
+  for(const k of Object.keys(s)){const el=$(k);if(!el)continue;if(el.type==="checkbox")el.checked=s[k];else el.value=s[k]}
+  clampA()}
+function clampA(){for(const [s,a,last] of [["fromS","fromA",0],["toS","toA",1]]){const max=CNT[$(s).value-1];$(a).max=max;if(+$(a).value>max||(last&&!+$(a).value))$(a).value=last?max:1;if(+$(a).value<1)$(a).value=1}}
+function saveSettings(){const s={};for(const k of ["fromS","fromA","toS","toA","count","order","reciter","strict","onErr","hideTxt","autoMic"]){const el=$(k);s[k]=el.type==="checkbox"?el.checked:el.value}store.set("settings",s)}
+$("fromS").onchange=()=>{if(+$("toS").value<+$("fromS").value){$("toS").value=$("fromS").value;$("toA").value=CNT[$("toS").value-1]}$("fromA").value=1;clampA()};
+$("toS").onchange=()=>{$("toA").value=CNT[$("toS").value-1];clampA()};
+$("hideTxt").onchange=()=>$("sheet").classList.toggle("hide",$("hideTxt").checked);
+
+$("startBtn").onclick=async()=>{
+  clampA();saveSettings();stopAll();
+  let fs=+$("fromS").value,fa=+$("fromA").value,ts=+$("toS").value,ta=+$("toA").value;
+  if(ts<fs||(ts===fs&&ta<fa)){[fs,fa,ts,ta]=[ts,ta,fs,fa]}
+  $("startBtn").disabled=true;setState("Loading the text…");
+  try{pool=[];for(let s=fs;s<=ts;s++){const ay=await loadSurah(s);setState("Loading the text… surah "+s);
+      pool.push(...ay.filter(a=>!(s===fs&&a.a<fa)&&!(s===ts&&a.a>ta)))}
+  }catch(e){setState("Could not load the Quran text. Check your internet connection and try again.");$("startBtn").disabled=false;return}
+  $("startBtn").disabled=false;
+  if(pool.length<2){setState("Pick a range of at least two ayahs.");return}
+  seqPos=0;newRound();
+};
+let seqPos=0;
+function newRound(){
+  stopAll();const N=Math.max(1,Math.min(20,+$("count").value||5));
+  const maxP=Math.max(0,pool.length-N-1);let p;
+  if($("order").value==="seq"){p=seqPos>maxP?0:seqPos;seqPos=p+N}else p=Math.floor(Math.random()*(maxP+1));
+  const test=pool.slice(p+1,p+1+N),words=[],ayStart=[];
+  test.forEach((a,k)=>{ayStart.push(words.length);for(const t of tokens(a.text))words.push({...t,ay:k,st:"pend",was:false,said:""})});
+  R={prompt:pool[p],test,words,ayStart,seg:0,segStart:0,reported:new Set(),log:[],extras:0,over:new Set(),done:false};
+  prevFinal=[];sessFinal=[];interim=[];$("typed").value="";
+  $("roundLbl").textContent=`${EN[R.prompt.s-1]} ${R.prompt.s}:${R.prompt.a}`;
+  $("prompt").innerHTML=`${esc(R.prompt.text)} <span class="mark">${R.prompt.a}</span><small>The reviewer recites this ayah. Continue with the next ${test.length} ayah${test.length>1?"s":""}.</small>`;
+  $("report").className="report";banner("");$("heard").textContent="";
+  render();["micBtn","replayBtn","doneBtn"].forEach(b=>$(b).disabled=false);$("nextBtn").disabled=false;
+  setState("Listen to the reviewer…");
+  playAyahs([R.prompt],()=>{setState(SR?"Your turn: continue from memory.":"Your turn: type what the student recites.");if($("autoMic").checked&&SR)startListen()});
+}
+function render(){
+  if(!R)return;let h="",cur=R.words.findIndex(w=>w.st==="pend");
+  R.test.forEach((a,k)=>{const from=R.ayStart[k],to=k+1<R.ayStart.length?R.ayStart[k+1]:R.words.length;
+    for(let i=from;i<to;i++){const w=R.words[i];h+=`<span class="w ${w.st}${w.was?" was":""}${i===cur&&listening?" now":""}" data-i="${i}" title="${w.st==="sub"?"Heard: "+esc(w.said):w.st==="del"?"Skipped":""}">${esc(w.d)}</span> `}
+    h+=`<span class="mark">${a.a}</span> `});
+  $("sheet").innerHTML=h;
+}
+/* click a red word to accept it (the teacher's judgement beats the microphone) */
+$("sheet").onclick=e=>{const el=e.target.closest(".w");if(!el||!R)return;const i=+el.dataset.i,w=R.words[i];
+  if(w.st==="sub"||w.st==="del"||w.was){R.over.add(i);w.st="ok";w.was=false;render();if(R.done)report()}};
+
+/* ---------- listening ---------- */
+function startListen(){
+  if(!SR||!R||R.done)return;stopAudio();
+  rec=new SR();rec.lang="ar-SA";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+  rec.onresult=ev=>{sessFinal=[];interim=[];for(let i=0;i<ev.results.length;i++){const ws=ev.results[i][0].transcript.split(/\s+/).map(norm).filter(Boolean);(ev.results[i].isFinal?sessFinal:interim).push(...ws)}
+    $("heard").textContent=[...prevFinal,...sessFinal,...interim].slice(-14).join(" ");evaluate()};
+  rec.onerror=ev=>{if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){listening=false;micUi();setState("Microphone blocked. Allow it in the browser's address bar, or type below.");$("typeBox").open=true}};
+  rec.onend=()=>{prevFinal.push(...sessFinal);sessFinal=[];interim=[];if(listening){try{rec.start()}catch(e){}}};
+  listening=true;micUi();try{rec.start()}catch(e){}render();
+}
+function stopListen(){listening=false;if(rec){rec.onend=null;try{rec.stop()}catch(e){}prevFinal.push(...sessFinal);sessFinal=[];interim=[];rec=null}micUi();render()}
+function micUi(){$("micBtn").classList.toggle("on",listening);if(listening)setState("Listening… recite from memory.")}
+function stopAll(){stopAudio();if(rec)stopListen()}
+$("micBtn").onclick=()=>listening?stopListen():startListen();
+$("replayBtn").onclick=()=>{if(!R)return;const was=listening;stopListen();setState("Listen to the reviewer…");playAyahs([R.prompt],()=>{if(was||$("autoMic").checked)startListen()})};
+$("doneBtn").onclick=()=>finish();
+$("nextBtn").onclick=()=>pool.length&&newRound();
+$("typed").oninput=()=>{if(!R||R.done)return;prevFinal=$("typed").value.split(/\s+/).map(norm).filter(Boolean);sessFinal=[];interim=[];evaluate(true)};
+
+function evaluate(typing){
+  if(!R||R.done)return;const thr=+$("strict").value;
+  const E=R.words.slice(R.segStart).map(w=>w.n);const fin=[...prevFinal,...sessFinal];
+  const live=align(E,[...fin,...interim],thr);
+  for(let i=R.segStart;i<R.words.length;i++)if(!R.over.has(i))R.words[i].st="pend";
+  for(const o of live.ops)if(o.e!=null){const w=R.words[R.segStart+o.e];if(R.over.has(R.segStart+o.e))continue;w.st=o.t;w.said=o.s||""}
+  const f=align(E,fin,thr);let firstErr=null;
+  R.extras=R.extrasPrev||0;
+  for(const o of f.ops){if(o.t==="ins"){R.extras++;continue}if(o.t==="ok")continue;
+    const gi=R.segStart+o.e;if(R.over.has(gi))continue;const key=R.seg+":"+gi;
+    if(!R.reported.has(key)){R.reported.add(key);R.log.push({gi,t:o.t,said:o.s||""});if(firstErr==null)firstErr=gi}}
+  render();
+  if(firstErr!=null&&!typing){const mode=$("onErr").value;
+    if(mode!=="silent")buzz();
+    if(mode==="correct"){correct(R.words[firstErr].ay);return}
+    banner("Mistake: "+R.words[firstErr].d,"err")}
+  if(f.end>=E.length&&E.length)finish();
+}
+function correct(k){
+  stopListen();const a=R.test[k];banner(`Mistake in ayah ${a.a}. Listen to the correct recitation, then repeat from this ayah.`,"err");
+  setState("Reviewer is correcting…");
+  const from=R.ayStart[k];for(let i=from;i<R.words.length;i++){const w=R.words[i];if(w.st==="sub"||w.st==="del")w.was=true;if(!R.over.has(i))w.st="pend"}
+  R.extrasPrev=R.extras;R.seg++;R.segStart=from;prevFinal=[];sessFinal=[];interim=[];render();
+  playAyahs([a],()=>{banner(`Now repeat from ayah ${a.a}.`,"info");startListen()});
+}
+function finish(){
+  if(!R||R.done)return;stopAll();R.done=true;
+  for(const w of R.words)if(w.st==="pend")w.st="del";
+  render();report();chime();setState("Round finished.");$("doneBtn").disabled=true;$("micBtn").disabled=true;
+  const m=mistakes();const h=store.get("hist",[]);
+  h.unshift({t:new Date().toLocaleString([], {dateStyle:"short",timeStyle:"short"}),p:`${EN[R.test[0].s-1]} ${R.test[0].s}:${R.test[0].a}–${R.test.at(-1).s}:${R.test.at(-1).a}`,sc:score(m),n:m.length});
+  store.set("hist",h.slice(0,30));hist();
+}
+function mistakes(){const seen=new Map();for(const l of R.log)if(!R.over.has(l.gi)&&!seen.has(l.gi))seen.set(l.gi,l);
+  R.words.forEach((w,i)=>{if((w.st==="sub"||w.st==="del")&&!R.over.has(i))seen.set(i,{gi:i,t:w.st,said:w.said})});
+  return [...seen.values()].sort((a,b)=>a.gi-b.gi)}
+const score=m=>Math.max(0,Math.round(100*(R.words.length-m.length)/R.words.length));
+function report(){
+  const m=mistakes(),rows=m.map(l=>{const w=R.words[l.gi],a=R.test[w.ay];return `<tr><td>${a.s}:${a.a}</td><td class="ar">${esc(w.d)}</td><td>${l.t==="del"?"Skipped":"Said something else"}</td><td class="ar">${esc(l.said)}</td></tr>`}).join("");
+  $("report").innerHTML=`<h2>Review</h2><div class="score"><div><b>${score(m)}%</b><span>words correct</span></div><div><b>${m.length}</b><span>mistakes</span></div><div><b>${R.seg}</b><span>corrections by reviewer</span></div><div><b>${R.extras}</b><span>extra words heard</span></div></div>
+  ${m.length?`<div class="scroll"><table><thead><tr><th>Ayah</th><th>Correct word</th><th>What happened</th><th>Heard</th></tr></thead><tbody>${rows}</tbody></table></div><p class="hint">Click any red word on the sheet to accept it if the microphone misheard.</p>`:`<p>No mistakes. Excellent recitation.</p>`}
+  <div class="controls"><button id="hearAll"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Hear the full passage</button></div>`;
+  $("report").className="report show";$("hearAll").onclick=()=>playAyahs(R.test,()=>{});
+}
+function hist(){const h=store.get("hist",[]);$("hist").innerHTML=h.length?h.slice(0,10).map(x=>`<tr><td>${esc(x.t)}</td><td>${esc(x.p)}</td><td>${esc(x.sc)}%</td><td>${esc(x.n)}</td></tr>`).join(""):`<tr><td colspan="4" class="empty">Finished rounds will be listed here.</td></tr>`}
+fillSelects();$("sheet").classList.toggle("hide",$("hideTxt").checked);hist();
+}
+</script>
+</body>
+</html>
